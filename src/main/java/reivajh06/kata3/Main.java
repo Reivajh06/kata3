@@ -22,5 +22,6 @@ public class Main {
 		);
 
 		FileSeismWriter.to("temp/results.json").write(list);
+		FileSeismWriter.to("temp/analysis.json").write(new SeismsAnalyzer().analyze(0, list));
 	}
 }
