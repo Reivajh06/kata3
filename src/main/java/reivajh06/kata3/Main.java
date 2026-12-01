@@ -8,6 +8,6 @@ public class Main {
 	public static void main(String[] args) {
 		SeismsProvider provider = new SeismsProvider(USGSSource.create());
 		SeismsAnalyzer analyzer = new SeismsAnalyzer();
-		FileSeismWriter.to("src/main/resources/analysis.json").write(analyzer.analyze(provider.skipped(), provider.getSeisms()));
+		FileSeismWriter.to("temp/analysis.json").write(analyzer.analyze(provider.getSeisms()));
 	}
 }
