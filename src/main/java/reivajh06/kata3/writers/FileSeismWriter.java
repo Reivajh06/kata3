@@ -13,7 +13,7 @@ public class FileSeismWriter implements SeismWriter {
 		return new FileSeismWriter(filepath);
 	}
 
-	private final File file;
+	private File file;
 
 	private FileSeismWriter(String filepath) {
 		file = new File(filepath);
