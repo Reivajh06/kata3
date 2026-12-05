@@ -3,8 +3,11 @@ package reivajh06.kata3;
 import org.junit.jupiter.api.Test;
 import reivajh06.kata3.domain.model.Seism;
 import reivajh06.kata3.schemas.SeismSchema;
+import reivajh06.kata3.sources.RequestConfiguration;
+import reivajh06.kata3.sources.SeismSource;
 
 import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -20,10 +23,24 @@ class SeismsProviderTest {
 				}""".formatted(id, mag), SeismSchema.class);
 	}
 
+	/** Fake source: SeismSource has two methods now, so it can no longer be a lambda. */
+	private static SeismSource sourceOf(SeismSchema... schemas) {
+		return new SeismSource() {
+			@Override
+			public List<SeismSchema> requestSeisms() {
+				return List.of(schemas);
+			}
+
+			@Override
+			public List<SeismSchema> requestSeisms(RequestConfiguration configuration) {
+				return List.of(schemas);
+			}
+		};
+	}
+
 	@Test
 	void keepsValidSeismsInOrderAndCountsTheSkippedOnes() {
-		// SeismSource has a single method, so a lambda is enough as a fake source
-		SeismsProvider provider = new SeismsProvider(() -> List.of(
+		SeismsProvider provider = new SeismsProvider(sourceOf(
 				schema("a", "1.0"),
 				schema("bad1", "null"),
 				schema("b", "4.3"),
@@ -38,7 +55,7 @@ class SeismsProviderTest {
 
 	@Test
 	void skippedCountDoesNotAccumulateAcrossCalls() {
-		SeismsProvider provider = new SeismsProvider(() -> List.of(schema("a", "1.0"), schema("bad", "null")));
+		SeismsProvider provider = new SeismsProvider(sourceOf(schema("a", "1.0"), schema("bad", "null")));
 
 		provider.getSeisms();
 		ProviderResult second = provider.getSeisms();
@@ -48,8 +65,32 @@ class SeismsProviderTest {
 	}
 
 	@Test
+	void queryGoesToTheSourceWithTheGivenConfigurationAndIsParsedTheSameWay() {
+		AtomicReference<RequestConfiguration> received = new AtomicReference<>();
+		SeismSource source = new SeismSource() {
+			@Override
+			public List<SeismSchema> requestSeisms() {
+				throw new AssertionError("a query must not use the feed");
+			}
+
+			@Override
+			public List<SeismSchema> requestSeisms(RequestConfiguration configuration) {
+				received.set(configuration);
+				return List.of(schema("a", "1.0"), schema("bad", "null"));
+			}
+		};
+		RequestConfiguration configuration = new RequestConfiguration().ofMinMagnitude(1.0);
+
+		ProviderResult result = new SeismsProvider(source).getSeisms(configuration);
+
+		assertSame(configuration, received.get());
+		assertEquals(List.of("a"), result.seisms().stream().map(Seism::id).toList());
+		assertEquals(1, result.skipped());
+	}
+
+	@Test
 	void emptySourceGivesAnEmptyResult() {
-		ProviderResult result = new SeismsProvider(List::of).getSeisms();
+		ProviderResult result = new SeismsProvider(sourceOf()).getSeisms();
 
 		assertEquals(0, result.skipped());
 		assertTrue(result.seisms().isEmpty());

@@ -7,4 +7,6 @@ import java.util.List;
 public interface SeismSource {
 
 	List<SeismSchema> requestSeisms();
+
+	List<SeismSchema> requestSeisms(RequestConfiguration configuration);
 }

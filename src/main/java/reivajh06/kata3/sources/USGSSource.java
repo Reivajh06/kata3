@@ -3,6 +3,7 @@ package reivajh06.kata3.sources;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import reivajh06.kata3.JsonHandler;
+import reivajh06.kata3.domain.model.Seism;
 import reivajh06.kata3.exceptions.SeismSourceConnectionException;
 import reivajh06.kata3.exceptions.SeismSourceException;
 import reivajh06.kata3.exceptions.SeismSourceInterruptedException;
@@ -25,7 +26,9 @@ public class USGSSource implements SeismSource {
 	private static final int MAX_SUCCESSFUL_CODE = 299;
 	private static final String REMOTE_USGS_PATH = "https://earthquake.usgs.gov/";
 
+
 	private final String summaryEndpoint;
+	private final String queryEndpoint;
 
 	public static USGSSource create(String providerBasePath, Magnitude magnitude, Period period) {
 		return new USGSSource(providerBasePath, magnitude, period);
@@ -54,6 +57,7 @@ public class USGSSource implements SeismSource {
 				+ "_"
 				+ period.name().toLowerCase()
 				+ ".geojson";
+		queryEndpoint = "fdsnws/event/1/query?";
 	}
 
 	public String providerBasePath() {
@@ -65,10 +69,9 @@ public class USGSSource implements SeismSource {
 		return this;
 	}
 
-	@Override
-	public List<SeismSchema> requestSeisms() {
+	private List<SeismSchema> requestSeismsToEndpoint(String endpoint) {
 		HttpRequest request = HttpRequest.newBuilder()
-				.uri(URI.create(providerBasePath + summaryEndpoint))
+				.uri(URI.create(providerBasePath + endpoint))
 				.GET()
 				.timeout(requestTimeout)
 				.build();
@@ -80,17 +83,17 @@ public class USGSSource implements SeismSource {
 			response = client.send(request, HttpResponse.BodyHandlers.ofString());
 
 		} catch(HttpTimeoutException | ConnectException e) {
-			throw new SeismSourceConnectionException("Ongoing request for seisms fetching has exceeded maximum amount of time allowed".formatted(providerBasePath, summaryEndpoint), e);
+			throw new SeismSourceConnectionException("Ongoing request for seisms fetching has exceeded maximum amount of time allowed for endpoint %s".formatted(providerBasePath + endpoint), e);
 
 		} catch(IOException e) {
-			throw new SeismSourceException("Unexpected exception has occurred while fetching seisms from %s".formatted(providerBasePath + summaryEndpoint), e);
+			throw new SeismSourceException("Unexpected exception has occurred while fetching seisms from %s".formatted(providerBasePath + endpoint), e);
 
 		} catch(InterruptedException e) {
-			throw new SeismSourceInterruptedException("Ongoing request for seisms fetching to %s has been interrupted".formatted(providerBasePath + summaryEndpoint), e);
+			throw new SeismSourceInterruptedException("Ongoing request for seisms fetching to %s has been interrupted".formatted(providerBasePath + endpoint), e);
 		}
 
 		if(response.statusCode() < MIN_SUCCESSFUL_CODE || response.statusCode() > MAX_SUCCESSFUL_CODE) {
-			throw new SeismSourceException("Server responded with %s code while fetching seisms from %s. Please check server availability".formatted(response.statusCode(), providerBasePath + summaryEndpoint));
+			throw new SeismSourceException("Server responded with %s code while fetching seisms from %s. Please check server availability. Response obtained: %s".formatted(response.statusCode(), providerBasePath + endpoint, response.body()));
 		}
 
 		try {
@@ -106,9 +109,19 @@ public class USGSSource implements SeismSource {
 					.toList();
 
 		} catch(Exception e) {
-			throw new SeismSourceException("Obtained invalid response from %s. Please check if source returns valid responses for seisms fetching".formatted(providerBasePath + summaryEndpoint));
+			throw new SeismSourceException("Obtained invalid response from %s. Please check if source returns valid responses for seisms fetching".formatted(providerBasePath + endpoint));
 		}
 
 		return seisms;
+	}
+
+	@Override
+	public List<SeismSchema> requestSeisms() {
+		return requestSeismsToEndpoint(summaryEndpoint);
+	}
+
+	@Override
+	public List<SeismSchema> requestSeisms(RequestConfiguration configuration) {
+		return requestSeismsToEndpoint(queryEndpoint + configuration.USGSQueryFormat());
 	}
 }

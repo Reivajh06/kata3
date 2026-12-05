@@ -8,6 +8,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import reivajh06.kata3.Fixtures;
 import reivajh06.kata3.schemas.SeismSchema;
 import reivajh06.kata3.exceptions.SeismSourceConnectionException;
+import reivajh06.kata3.exceptions.SeismSourceException;
 
 import java.io.IOException;
 import java.io.OutputStream;
@@ -80,7 +81,7 @@ class USGSSourceTest {
 	void httpErrorIsReportedWithItsStatusBeforeParsingTheBody() throws IOException {
 		USGSSource source = sourceServing(500, "text/plain", "Internal Server Error", 0);
 
-		RuntimeException e = assertThrows(RuntimeException.class, source::requestSeisms);
+		SeismSourceException e = assertThrows(SeismSourceException.class, source::requestSeisms);
 
 		assertTrue(e.getMessage() != null && e.getMessage().contains("500"),
 				"an HTTP error should mention the status code, got: " + e);
@@ -91,27 +92,21 @@ class USGSSourceTest {
 		// USGS answers an unknown feed name with 200 OK and a text/plain body.
 		USGSSource source = sourceServing(200, "text/plain", "Not Found", 0);
 
-		RuntimeException e = assertThrows(RuntimeException.class, source::requestSeisms);
-
-		assertFalse(e instanceof SeismSourceConnectionException, "this is not a connection problem: " + e);
+		SeismSourceException e = assertThrows(SeismSourceException.class, source::requestSeisms);
 	}
 
 	@Test
 	void malformedJsonIsReportedAsInvalidResponse() throws IOException {
 		USGSSource source = sourceServing(200, "application/json", "{\"type\": \"FeatureCollection\", \"features\": [", 0);
 
-		RuntimeException e = assertThrows(RuntimeException.class, source::requestSeisms);
-
-		assertFalse(e instanceof SeismSourceConnectionException, "this is not a connection problem: " + e);
+		SeismSourceException e = assertThrows(SeismSourceException.class, source::requestSeisms);
 	}
 
 	@Test
 	void jsonWithoutFeaturesIsReportedAsInvalidResponse() throws IOException {
 		USGSSource source = sourceServing(200, "application/json", "{\"type\": \"FeatureCollection\"}", 0);
 
-		RuntimeException e = assertThrows(RuntimeException.class, source::requestSeisms);
-
-		assertFalse(e instanceof NullPointerException, "a missing 'features' array should be a reported error, not an NPE");
+		SeismSourceException e = assertThrows(SeismSourceException.class, source::requestSeisms);
 	}
 
 	@Test
