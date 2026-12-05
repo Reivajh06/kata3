@@ -3,7 +3,6 @@ package reivajh06.kata3.sources;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import reivajh06.kata3.JsonHandler;
-import reivajh06.kata3.domain.model.Seism;
 import reivajh06.kata3.exceptions.SeismSourceConnectionException;
 import reivajh06.kata3.exceptions.SeismSourceException;
 import reivajh06.kata3.exceptions.SeismSourceInterruptedException;
