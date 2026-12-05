@@ -1,210 +1,134 @@
-# Kata 3 — USGS seism catcher
+# Kata 3 · USGS seism catcher
 
-Java client that consumes the **USGS Earthquake** web service with `java.net.http.HttpClient`, deserializes the GeoJSON
-response with **Gson**, validates and classifies the events, and writes the result as a **UTF-8 JSON file** with Gson.
+![Java](https://img.shields.io/badge/Java-21-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white)
+![Maven](https://img.shields.io/badge/Maven-3.9+-C71A36?style=for-the-badge&logo=apachemaven&logoColor=white)
+![Gson](https://img.shields.io/badge/Gson-2.15-4285F4?style=for-the-badge&logo=google&logoColor=white)
+![JUnit](https://img.shields.io/badge/JUnit-5.11-25A162?style=for-the-badge&logo=junit5&logoColor=white)
+![Tests](https://img.shields.io/badge/tests-63_passing-brightgreen?style=for-the-badge)
 
-> Kata 3 · Ingeniería de Software 2 · EII ULPGC — *Consumo de un servicio web y serialización JSON*
+A small Java application, built with **`java.net.http.HttpClient`** and **Gson**, that consumes the **USGS Earthquake** web service. It deserializes the GeoJSON response, validates and classifies the events, and writes the result as a **UTF-8 JSON file**.
 
-**Video (≤ 7 min):** _TODO: add link_
-
-**Final version:** repetition 3 (`master`, tag `v3.0.0`). How each repetition was done is described in
-[Repetitions](#repetitions).
-
----
+```mermaid
+flowchart LR
+    USGS[("USGS Earthquake API<br/>GeoJSON")] -->|HTTP GET| Source[USGSSource]
+    Source -->|SeismSchema list| Parser[SeismParser]
+    Parser -->|Seism list + skipped| Provider[SeismsProvider]
+    Provider -->|ProviderResult| Main
+    Main --> Writer[FileSeismWriter]
+    Writer --> File[("temp/query-results.json")]
+```
 
 ## Goal
 
-Practise consuming a web service with Java's `HttpClient` and turning its JSON into our own JSON with Gson, repeating the
-same exercise several times to gain fluency:
+Practise **consuming a web service and turning its JSON into our own JSON**, with a clean separation between:
 
+- **communication** (the HTTP request and its status),
+- **deserialization and transformation** (external schemas → domain seisms),
+- **writing** (domain seisms → JSON file).
 
-- Make a `GET` request with `HttpClient`, controlling method, timeout, status code and body reading.
-- Distinguish **deserialization** of the response (external DTOs) from **serialization** of our own result.
-- Keep HTTP communication, data transformation and result writing in separate components.
-- Report HTTP errors, connection/timeout failures and invalid JSON responses differently.
+The exercise covers making a `GET` request while controlling timeout, status code and body, telling deserialization of the response apart from serialization of our own result, and reporting HTTP errors, connection failures and invalid responses differently.
 
 ## Requirements
 
 | Tool | Version |
 |---|---|
-| JDK | 21 |
+| JDK | 21 or newer |
 | Maven | 3.9+ |
-| Gson | 2.15.0 |
-| JUnit Jupiter (tests only) | 5.11.3 |
+
+Dependencies (declared in `pom.xml`):
+
+| Dependency | Version | Use |
+|---|---|---|
+| `com.google.code.gson:gson` | 2.15.0 | JSON deserialization and serialization |
+| `org.junit.jupiter:junit-jupiter` | 5.11.3 | Unit tests |
 
 No API key or credentials are needed: the USGS services are public.
 
+## Technologies used
+
+| Technology | Where | Why |
+|---|---|---|
+| **Java 21** | whole project | records for the domain and schemas, enums, `Optional`, streams |
+| **`java.net.http.HttpClient`** | `USGSSource` | standard-library HTTP client: request timeout, status code and body without extra dependencies |
+| **Gson** | `USGSSource`, `JsonHandler`, `FileSeismWriter` | deserializes the GeoJSON into schemas and serializes the domain to JSON; a custom adapter writes `Instant` as ISO-8601 |
+| **`java.time`** | parser, `RequestConfiguration` | epoch milliseconds → `Instant`, `LocalDateTime` for the query start time |
+| **`java.nio.file`** | `FileSeismWriter` | UTF-8 writing, creates missing folders |
+| **`java.util.logging`** | `SeismParser` | logs why an event is skipped |
+| **JUnit 5** | `src/test` | unit and end-to-end tests, parameterized boundary checks |
+| **`com.sun.net.httpserver.HttpServer`** | tests | local fake USGS server on `127.0.0.1`, so tests need no internet |
+| **Maven** | `pom.xml` | build, dependencies and test runs |
+| **USGS Earthquake API** | external | public GeoJSON feeds and FDSN query endpoint |
+
 ## Build and run
 
-```powershell
+```bash
 mvn compile
+mvn exec:java -Dexec.mainClass=reivajh06.kata3.Main
 ```
 
-```powershell
-mvn -q compile exec:java "-Dexec.mainClass=reivajh06.kata3.Main"
-```
+The Exec plugin is not declared in `pom.xml`; Maven resolves it from the `exec` prefix on first use.
 
-`Main` asks for the seisms between M4.5 and M6.0 of the last 7 days and writes them to `temp/query-results.json` (the
-folder is created if missing and is git-ignored). `FileSeismWriter.writeIn("temp")` writes to a new `temp/<uuid>.json`
-per run instead.
+Tests:
 
-Run the tests (see [Verification](#verification)):
-
-```powershell
+```bash
 mvn test
 ```
 
-## Structure
+## The domain: seisms
 
-```
-src/main/java/reivajh06/kata3/
-├── Main.java               wiring: query configuration → source → provider → writer
-├── sources/
-│   ├── SeismSource         interface: requestSeisms() (feed) · requestSeisms(RequestConfiguration) (query)
-│   ├── USGSSource          HttpClient, timeout, status check, Gson → schemas; builds feed and query URLs
-│   ├── RequestConfiguration query filters (start time, min/max magnitude) → query string
-│   ├── Magnitude           feed magnitude level (ALL, M1_0, M2_5, M4_5)
-│   └── Period              feed time window (HOUR, DAY, WEEK, MONTH)
-├── schemas/                SeismSchema, PropertiesSchema, GeometrySchema (input) · AnalysisSchema (output)
-├── SeismParser             validates a schema and maps it to a domain Seism (skips unusable events, logs why)
-├── SeismsProvider          source + parser → ProviderResult (feed or query)
-├── ProviderResult          record: valid seisms + number of skipped events, returned together
-├── SeismsAnalyzer          pure summary: ProviderResult → AnalysisSchema (not used by Main in rep. 3)
-├── domain/model/           Seism, Place, Coordinate, SeismicClass, SeismicRange, SeismicType, SeismBuilder
-├── writers/
-│   ├── SeismWriter         interface: write(Seism) · write(Collection<Seism>)
-│   └── FileSeismWriter     Gson → UTF-8 file
-├── JsonHandler             Gson configuration (Instant as ISO-8601 string)
-└── exceptions/             SeismSourceException, SeismSourceConnectionException, SeismSourceInterruptedException, WriterException
+```java
+record Seism(String id, double magnitude, SeismicType type, SeismicClass seismicClass,
+             Place place, Instant time, Instant updated)
+record Place(String description, Coordinate coordinate)
+record Coordinate(double latitude, double longitude, double depth)
 ```
 
-Separation of responsibilities:
-
-| Responsibility | Where | Knows about HTTP? | Knows about files? |
-|---|---|---|---|
-| Communication | `USGSSource` | yes | no |
-| Deserialization + validation | `USGSSource` (JSON → schema), `SeismParser` (schema → `Seism`) | no | no |
-| Transformation | `SeismParser` (validate, select fields, classify), `SeismsAnalyzer` (summary) | no | no |
-| Query filters | `RequestConfiguration` (built in `Main`) | no | no |
-| Writing | `FileSeismWriter` | no | yes |
-
-## Service consumed
-
-| | |
-|---|---|
-| Base URL | `https://earthquake.usgs.gov/` (default in `USGSSource`, overridable with `USGSSource.create(basePath, ...)`) |
-| Query endpoint (rep. 3) | `GET fdsnws/event/1/query?format=geojson&…` — `USGSSource.requestSeisms(RequestConfiguration)` |
-| Feed endpoint (rep. 2) | `GET earthquakes/feed/v1.0/summary/{magnitude}_{period}.geojson` — `USGSSource.requestSeisms()` |
-| Format | GeoJSON `FeatureCollection` (same shape for both endpoints) |
-| Docs | <https://earthquake.usgs.gov/fdsnws/event/1/> · <https://earthquake.usgs.gov/earthquakes/feed/v1.0/geojson.php> |
-
-### Query parameters (repetition 3)
-
-| `RequestConfiguration` | Parameter sent | Notes |
-|---|---|---|
-| *(always)* | `format=geojson` | without it USGS answers QuakeML (XML) |
-| `atStartTime(LocalDateTime)` | `starttime` | ISO-8601; USGS reads a time without zone as **UTC**. Unset → USGS default (now − 30 days) |
-| `ofMinMagnitude(Double)` | `minmagnitude` | unset → no lower bound |
-| `ofMaxMagnitude(Double)` | `maxmagnitude` | unset → no upper bound |
-
-- Parameters that are not set are **left out** of the URL, so USGS applies its own defaults.
-- `min > max` is rejected with `IllegalArgumentException` while building the configuration, so an invalid query is never sent.
-- No matching events → USGS answers `200` with an empty `features` array → empty result, not an error.
-- USGS answers `400` with a plain-text reason for invalid parameters, and when more than 20 000 events match.
-
-Example: `starttime=2026-11-28T10:00&minmagnitude=4.5&maxmagnitude=6.0`
-→ `fdsnws/event/1/query?format=geojson&starttime=2026-11-28T10:00&minmagnitude=4.5&maxmagnitude=6.0`
-
-### Feed selection (repetition 2)
-
-`USGSSource.create(Magnitude, Period)` requests `{magnitude}_{period}.geojson`. Default: `ALL` + `DAY` → `all_day.geojson`.
-
-| `Magnitude` | URL part | | `Period` | URL part |
-|---|---|---|---|---|
-| `ALL` | `all` | | `HOUR` | `hour` |
-| `M1_0` | `1.0` | | `DAY` | `day` |
-| `M2_5` | `2.5` | | `WEEK` | `week` |
-| `M4_5` | `4.5` | | `MONTH` | `month` |
-
-USGS also publishes `significant_*` feeds. They are left out on purpose: "significant" is chosen by USGS's significance
-score (`sig`), not by a magnitude threshold, so it doesn't belong in an enum that means "minimum magnitude".
-
-Example: `USGSSource.create(Magnitude.M2_5, Period.WEEK)` → `earthquakes/feed/v1.0/summary/2.5_week.geojson`.
-The feeds are still available; the query endpoint is used when the filters above are needed.
-
-### Contract: fields consumed
-
-Only these fields are modelled in the input schemas (`schemas/SeismSchema`, `PropertiesSchema`, `GeometrySchema`); everything else is ignored by Gson.
-
-| JSON path | Type | Notes |
-|---|---|---|
-| `features[].id` | string | event identifier |
-| `features[].properties.mag` | number \| null | **can be null** → event is skipped |
-| `features[].properties.place` | string \| null | free text, e.g. `"5 km S of Guánica, Puerto Rico"` |
-| `features[].properties.time` / `updated` | number | epoch milliseconds (UTC) |
-| `features[].properties.type` | string | `earthquake`, `quarry blast`, … (unknown values → `OTHER`) |
-| `features[].properties.title` | string | |
-| `features[].geometry.coordinates` | `[lon, lat, depthKm]` | **longitude first** (GeoJSON order) |
-
-### Example input (one feature)
-
-```json
-{
-  "type": "Feature",
-  "id": "us1",
-  "properties": {
-    "mag": 4.3,
-    "place": "18 km SSW of Yonakuni, Japan",
-    "time": 1795601925642,
-    "updated": 1795602794040,
-    "type": "earthquake",
-    "title": "M 4.3 - 18 km SSW of Yonakuni, Japan"
-  },
-  "geometry": { "type": "Point", "coordinates": [122.9622, 24.3005, 46.912] }
-}
+```mermaid
+classDiagram
+    class Seism {
+        <<record>>
+        String id
+        double magnitude
+        Instant time
+        Instant updated
+    }
+    class Place {
+        <<record>>
+        String description
+    }
+    class Coordinate {
+        <<record>>
+        double latitude
+        double longitude
+        double depth
+    }
+    class SeismicType {
+        <<enum>>
+        EARTHQUAKE
+        QUARRY_BLAST
+        ...
+        OTHER
+    }
+    class SeismicClass {
+        <<enum>>
+        MICRO
+        MINOR
+        ...
+        GREAT
+    }
+    Seism --> Place
+    Place --> Coordinate
+    Seism --> SeismicType
+    Seism --> SeismicClass
 ```
 
-The full fixture used by the tests (5 events, including a non-ASCII place, a quarry blast and an event with `mag: null`)
-is [`src/test/resources/usgs/sample.geojson`](src/test/resources/usgs/sample.geojson).
-
-### Example output
-
-Generated from that fixture by the query flow of `Main`
-([`expected-query-seisms.json`](src/test/resources/usgs/expected-query-seisms.json)). The event with `mag: null` is
-skipped; the other four are written in the order received (first one shown):
-
-```json
-[
-  {
-    "id": "ci1",
-    "magnitude": 1.03,
-    "type": "EARTHQUAKE",
-    "seismicClass": "MICRO",
-    "place": {
-      "description": "2 km N of Silver Lake, CA",
-      "coordinate": { "latitude": 34.11117, "longitude": -118.26617, "depth": 11.33 }
-    },
-    "time": "2026-11-25T10:40:00.250Z",
-    "updated": "2026-11-25T10:43:27.775Z"
-  },
-  ...
-]
-```
-
-How the output is derived:
-
-- one object per valid event; events without a usable `id`, `mag`, `place`, `time`, `updated`, `type`, `title` or
-  coordinates are skipped (and counted in `ProviderResult.skipped()`).
-- `coordinates` `[lon, lat, depth]` become `coordinate.latitude/longitude/depth`; epoch milliseconds become ISO-8601 UTC.
-- `type` is mapped to `SeismicType` (unknown → `OTHER`), and `seismicClass` is derived from the magnitude (table below).
-
-`SeismsAnalyzer` (counts per class and type, strongest event — the output of repetitions 1 and 2) is still part of the
-code and unit-tested, but `Main` writes the filtered seisms.
+- `SeismicType` maps USGS type names (`earthquake`, `quarry blast`, …); unknown values become `OTHER`.
+- `SeismicClass` is derived from the magnitude (table below).
+- The domain imports nothing from HTTP, Gson or file handling.
 
 ### Magnitude classes
 
-Based on the USGS chart [*Earthquake and energy comparisons (updated 2025)*](https://www.usgs.gov/media/images/earthquake-and-energy-comparisons-updated-2025).
-A value equal to a lower bound belongs to the higher class (6.0 → `STRONG`).
+Based on the USGS chart [*Earthquake and energy comparisons (updated 2025)*](https://www.usgs.gov/media/images/earthquake-and-energy-comparisons-updated-2025). A value equal to a lower bound belongs to the higher class (6.0 → `STRONG`).
 
 | Class | Magnitude |
 |---|---|
@@ -216,113 +140,195 @@ A value equal to a lower bound belongs to the higher class (6.0 → `STRONG`).
 | `MAJOR` | 7.0 – < 8.0 |
 | `GREAT` | ≥ 8.0 |
 
-## Error handling
+## The service
 
-| Situation | Reported as |
+| | |
 |---|---|
-| Status outside 200–299 | `SeismSourceException`: *"Server responded with &lt;code&gt; code …"* with the response body, e.g. USGS's reason for a `400` (checked **before** parsing) |
-| Query with `min > max` magnitude | `IllegalArgumentException` while building `RequestConfiguration` (nothing is sent) |
-| Connection refused / request timeout | `SeismSourceConnectionException` |
-| Body is not valid JSON, or has no `features` array | `SeismSourceException`: *"Obtained invalid response …"* |
+| Base URL | `https://earthquake.usgs.gov/` (overridable with `USGSSource.create(basePath, ...)`) |
+| Query endpoint | `GET fdsnws/event/1/query?format=geojson&…` (repetition 3) |
+| Feed endpoint | `GET earthquakes/feed/v1.0/summary/{magnitude}_{period}.geojson` (repetition 2) |
+| Format | GeoJSON `FeatureCollection`, same shape for both endpoints |
+| Docs | <https://earthquake.usgs.gov/fdsnws/event/1/> · <https://earthquake.usgs.gov/earthquakes/feed/v1.0/geojson.php> |
+
+**Query parameters**, set through `RequestConfiguration`:
+
+| Method | Parameter sent | Notes |
+|---|---|---|
+| *(always)* | `format=geojson` | without it USGS answers QuakeML (XML) |
+| `atStartTime(LocalDateTime)` | `starttime` | ISO-8601, read as UTC. Unset → USGS default (now − 30 days) |
+| `ofMinMagnitude(Double)` | `minmagnitude` | unset → no lower bound |
+| `ofMaxMagnitude(Double)` | `maxmagnitude` | unset → no upper bound |
+
+- Parameters that are not set are left out of the URL, so USGS applies its own defaults.
+- `min > max` is rejected with `IllegalArgumentException` while building the configuration, so an invalid query is never sent.
+- No matching events → `200` with an empty `features` array → empty result, not an error.
+
+**Feeds:** `USGSSource.create(Magnitude, Period)` requests `{magnitude}_{period}.geojson`, with `Magnitude` (`ALL`, `M1_0`, `M2_5`, `M4_5`) and `Period` (`HOUR`, `DAY`, `WEEK`, `MONTH`). The default is `all_day.geojson`. The `significant_*` feeds are left out on purpose: they are chosen by USGS's significance score, not by a magnitude threshold.
+
+**Fields consumed.** Only these are modelled in the input schemas; Gson ignores the rest.
+
+| JSON path | Type | Notes |
+|---|---|---|
+| `features[].id` | string | event identifier |
+| `features[].properties.mag` | number \| null | can be null → event skipped |
+| `features[].properties.place` | string \| null | free text, e.g. `"5 km S of Guánica, Puerto Rico"` |
+| `features[].properties.time` / `updated` | number | epoch milliseconds (UTC) |
+| `features[].properties.type` | string | `earthquake`, `quarry blast`, … |
+| `features[].properties.title` | string | |
+| `features[].geometry.coordinates` | `[lon, lat, depthKm]` | longitude first (GeoJSON order) |
+
+## Architecture
+
+Each component has one job: only `USGSSource` knows about HTTP, and only `FileSeismWriter` knows about files.
+
+```mermaid
+flowchart TB
+    Main --> Provider[SeismsProvider]
+    Main --> Config[RequestConfiguration]
+    Main --> WriterPort[["SeismWriter (interface)"]]
+    Provider --> SourcePort[["SeismSource (interface)"]]
+    Provider --> Parser[SeismParser]
+    USGS[USGSSource] -. implements .-> SourcePort
+    FileWriter[FileSeismWriter] -. implements .-> WriterPort
+    USGS --> Schemas["schemas: SeismSchema, PropertiesSchema, GeometrySchema"]
+    USGS --> Enums["Magnitude, Period"]
+    Parser --> Schemas
+    Parser --> Domain["domain/model: Seism, Place, Coordinate, SeismicClass, SeismicType"]
+    FileWriter --> Json[JsonHandler]
+    FileWriter --> Domain
+    USGS --> Json
+```
+
+| Package | Classes | Role |
+|---|---|---|
+| `sources` | `SeismSource`, `USGSSource` | Builds the feed or query URL, sends the request with a timeout, checks the status **before** parsing, and deserializes the body with Gson. |
+| `sources` | `RequestConfiguration`, `Magnitude`, `Period` | Query filters and feed selection. |
+| `schemas` | `SeismSchema`, `PropertiesSchema`, `GeometrySchema` | Input DTOs: the shape of the USGS response. `AnalysisSchema` is the summary output. |
+| root | `SeismParser` | Validates a schema and maps it to a `Seism`. Unusable events are skipped and logged. |
+| root | `SeismsProvider`, `ProviderResult` | Source + parser. Returns the valid seisms and the skipped count together. |
+| root | `SeismsAnalyzer` | Pure summary (counts per class and type, strongest event). Not used by `Main` in repetition 3. |
+| `domain/model` | `Seism`, `Place`, `Coordinate`, `SeismicClass`, `SeismicType`, `SeismBuilder` | The domain. No HTTP or JSON code. |
+| `writers` | `SeismWriter`, `FileSeismWriter` | `write(Seism)` and `write(Collection<Seism>)`, serialized with Gson to a UTF-8 file. |
+| root | `JsonHandler` | Gson configuration (`Instant` as an ISO-8601 string). |
+| root | `Main` | Builds the query, runs the provider and writes the result. |
+
+## How it works
+
+`Main` asks for the seisms between M4.5 and M6.0 of the last 7 days:
+
+```java
+RequestConfiguration lastWeekModerate = new RequestConfiguration()
+        .atStartTime(LocalDateTime.now(ZoneOffset.UTC).minusDays(7))
+        .ofMinMagnitude(4.5)
+        .ofMaxMagnitude(6.0);
+
+ProviderResult result = provider.getSeisms(lastWeekModerate);
+FileSeismWriter.to("temp/query-results.json").write(result.seisms());
+```
+
+```mermaid
+sequenceDiagram
+    participant M as Main
+    participant P as SeismsProvider
+    participant S as USGSSource
+    participant U as USGS API
+    participant R as SeismParser
+    participant W as FileSeismWriter
+    M->>P: getSeisms(configuration)
+    P->>S: requestSeisms(configuration)
+    S->>U: GET fdsnws/event/1/query?format=geojson&...
+    U-->>S: 200 GeoJSON
+    S-->>P: List<SeismSchema>
+    loop each event
+        P->>R: parse(schema)
+        R-->>P: Optional<Seism> (empty → skipped)
+    end
+    P-->>M: ProviderResult(seisms, skipped)
+    M->>W: write(seisms)
+    W-->>M: temp/query-results.json
+```
+
+1. `USGSSource` builds `fdsnws/event/1/query?format=geojson&starttime=…&minmagnitude=4.5&maxmagnitude=6.0` and sends it.
+2. A status outside 200–299 is reported with the response body; otherwise the body is deserialized into schemas.
+3. `SeismParser` keeps events with a usable `id`, `mag`, `place`, `time`, `updated`, `type`, `title` and coordinates. It reorders `[lon, lat, depth]` into `Coordinate`, converts epoch milliseconds to `Instant`, and classifies the magnitude.
+4. `FileSeismWriter` writes the seisms in the order received to `temp/query-results.json` (folder created if missing, git-ignored).
+
+**Errors.**
+
+| Failure | Raised as |
+|---|---|
+| Status outside 200–299 | `SeismSourceException` with the code and response body (e.g. USGS's reason for a `400`) |
+| Query with `min > max` | `IllegalArgumentException` while building `RequestConfiguration` |
+| Connection refused or timeout | `SeismSourceConnectionException` |
+| Body is not JSON, or has no `features` array | `SeismSourceException` |
 | Request interrupted | `SeismSourceInterruptedException` |
-| Single event with missing/invalid fields (e.g. `mag: null`) | Not an error: the event is skipped, a warning is logged and it counts in `skipped` |
+| One event with missing or invalid fields | Not an error: skipped, logged and counted in `skipped` |
 | Writing the output fails | `WriterException` |
 
-Every message names the URL that was actually requested (feed or query).
+Every message names the URL that was actually requested.
+
+## Short demo
+
+```bash
+mvn compile exec:java -Dexec.mainClass=reivajh06.kata3.Main
+```
+
+A run against the real service (2026-12-05) wrote 126 seisms between M4.5 and M6.0 from the previous 7 days, with 0 skipped.
+
+**Known input → expected output.** Given the fixture [`sample.geojson`](src/test/resources/usgs/sample.geojson) (5 events, including a non-ASCII place, a quarry blast and an event with `mag: null`), the event with `mag: null` is skipped and the other four are written. First one, from [`expected-query-seisms.json`](src/test/resources/usgs/expected-query-seisms.json):
+
+```json
+{
+  "id": "ci1",
+  "magnitude": 1.03,
+  "type": "EARTHQUAKE",
+  "seismicClass": "MICRO",
+  "place": {
+    "description": "2 km N of Silver Lake, CA",
+    "coordinate": { "latitude": 34.11117, "longitude": -118.26617, "depth": 11.33 }
+  },
+  "time": "2026-11-25T10:40:00.250Z",
+  "updated": "2026-11-25T10:43:27.775Z"
+}
+```
 
 ## Verification
 
-All checks are automated (`mvn test`, 63 tests). HTTP tests start a local JDK `HttpServer` on `127.0.0.1` with a random
-port, so every response is controlled and no internet connection is needed.
+**Automated tests** (`mvn test`, 63 tests, all passing). HTTP tests start a local JDK `HttpServer` on `127.0.0.1` with a random port, so every response is controlled and no internet connection is needed.
 
-| Test | What it verifies |
-|---|---|
-| `KnownResponseEndToEndTest` | **Known input → expected output**: serves `sample.geojson` at the query endpoint, runs `Main`'s flow (query → provider → writer) and compares the written file with `expected-query-seisms.json` |
-| `USGSSourceQueryTest` | **repetition 3**: parameters sent to `fdsnws/event/1/query`, `format=geojson` always, unset parameters left out, `min > max` rejected (both orders), `min == max` accepted, same schemas as the feeds, empty result, `400` reported with USGS's reason, error messages name the query URL |
-| `USGSSourceTest` | valid response, HTTP 500, `200` with a plain-text body, malformed JSON, JSON without `features` (all as `SeismSourceException`), timeout, refused connection, requested feed path per `Magnitude`/`Period` and the `all_day` default |
-| `SeismsProviderTest` | valid seisms kept in order, skipped ones counted, count reset per call, query configuration passed to the source |
-| `SeismParserTest` | schema → `Seism` mapping, `[lon, lat, depth]` order, timestamps, non-ASCII places, skipping null `mag`/`place`/`id` |
-| `SeismsAnalyzerTest` | counts, total, strongest event; empty input |
-| `SeismicClassTest` | class boundaries (−0.4, 2.99, 3.0, 4.95, 8.0, …) |
-| `SeismicTypeTest` | USGS type names → enum, unknown → `OTHER` |
-| `FileSeismWriterTest` | one seism → object, collection → array in order, empty collection → `[]`, UTF-8, missing folders created, previous content overwritten, `writeIn` creates one `.json` file, I/O failure → `WriterException` |
+- `KnownResponseEndToEndTest`: serves `sample.geojson` at the query endpoint, runs `Main`'s flow and compares the written file with `expected-query-seisms.json`.
+- `USGSSourceQueryTest`: parameters sent to the query endpoint, `format=geojson` always, unset parameters left out, `min > max` rejected, `min == max` accepted, empty result, `400` reported with USGS's reason, messages naming the query URL.
+- `USGSSourceTest`: valid response, HTTP 500, plain-text `200`, malformed JSON, JSON without `features`, timeout, refused connection, and the feed path per `Magnitude`/`Period`.
+- `SeismsProviderTest`: valid seisms kept in order, skipped ones counted, count reset per call, query configuration passed to the source.
+- `SeismParserTest`: schema → `Seism` mapping, coordinate order, timestamps, non-ASCII places, skipping null `mag`/`place`/`id`.
+- `SeismsAnalyzerTest`, `SeismicClassTest`, `SeismicTypeTest`: summary counts, class boundaries (−0.4, 2.99, 3.0, 4.95, 8.0, …), type names.
+- `FileSeismWriterTest`: object vs. array, empty collection → `[]`, UTF-8, missing folders created, previous content overwritten, I/O failure → `WriterException`.
 
-Latest run (`mvn test`, JDK 21):
-
-```
-Tests run: 63, Failures: 0, Errors: 0, Skipped: 0
-BUILD SUCCESS
-```
-
-A run of `Main` against the real service (2026-12-05) wrote 126 seisms between M4.5 and M6.0 from the previous 7 days,
-with 0 skipped.
-
-## Repeating the checks
-
-Compare a known response with the expected result:
-
-1. Serve `src/test/resources/usgs/sample.geojson` locally with any static server, at the path `fdsnws/event/1/query`.
-2. Point the client at it: `USGSSource.create("http://localhost:<port>")` in `Main`.
-3. Run the client and compare `temp/query-results.json` with `expected-query-seisms.json`.
-
-Reproduce the error cases:
+**Manual verification:**
 
 - **HTTP error (404):** `USGSSource.create("https://earthquake.usgs.gov/doesnotexist/")`.
 - **Connection failure:** `USGSSource.create("http://localhost:1")`.
 - **Timeout:** `USGSSource.create().setRequestTimeout(Duration.ofMillis(1))`.
-- **Invalid response:** serve any non-JSON file from a local server.
-- **Bad query (400):** `minmagnitude=abc` against the real endpoint returns USGS's plain-text reason; the exception message includes it.
+- **Bad query (400):** `minmagnitude=abc` against the real endpoint; the exception message includes USGS's reason.
 
-## Repetitions
+## Limitations
 
-The kata was done three times, keeping the same service (USGS Earthquake), the same flow
-(query → transformation → JSON written with Gson) and an equivalent scope. **Each repetition was rebuilt from scratch**,
-on its own branch started from the initial commit (`First commit`), and not by editing the previous version. Its commits
-show the client being built up again step by step (model → schemas → source → parser → writer → provider → analyzer →
-tests). When a repetition was finished it was merged into `master` and tagged.
+- USGS answers `400` when more than 20 000 events match; the client reports it but does not paginate.
+- `SeismsAnalyzer` is tested but not used by `Main` in the final version.
+- Results are written to a single file that is overwritten on every run.
 
-### Repetition 1 — fixed feed (`v1.0.0`)
+## Repetitions of the kata
 
-First version. `USGSSource` requests the fixed `all_day.geojson` summary feed. The response is deserialized into DTOs,
-validated and mapped to domain `Seism`s, and `SeismAnalyzer` writes a summary: total, skipped, counts per magnitude
-class and per type, and the strongest event.
+Each repetition was rebuilt from scratch on its own branch, started from the initial commit, with the same service and flow (request → transformation → JSON written with Gson). When finished it was merged into `master` and tagged. Each tag builds on its own and passes its own tests.
 
-### Repetition 2 — configurable feed (`v2.0.0`)
+| Tag | Variation |
+|---|---|
+| [`v1.0.0`](https://github.com/Reivajh06/kata3/tree/v1.0.0) | First version. Fixed `all_day` feed; writes a summary: total, skipped, counts per class and type, strongest event. 38 tests. |
+| [`v2.0.0`](https://github.com/Reivajh06/kata3/tree/v2.0.0) | Configurable feed: `Magnitude` × `Period` enums select `{magnitude}_{period}.geojson`. The provider returns seisms and skipped count together (`ProviderResult`); DTOs renamed to schemas. 44 tests. |
+| [`v3.0.0`](https://github.com/Reivajh06/kata3/tree/v3.0.0) | **Final.** Query endpoint: `RequestConfiguration` (start time, min/max magnitude) filters on the server. Typed `SeismWriter`, HTTP errors include the response body, and `Main` writes the filtered seisms. 63 tests. |
 
-Rebuilt on branch `v2`. **Variation (filter):** the feed is no longer fixed. `Main` chooses a magnitude level
-(`Magnitude`: `ALL`, `M1_0`, `M2_5`, `M4_5`) and a time window (`Period`: `HOUR`, `DAY`, `WEEK`, `MONTH`), and
-`USGSSource` builds `{magnitude}_{period}.geojson` from them. Using enums means an invalid feed can't be requested.
+The `master` branch contains the final version.
 
-Design changes compared with repetition 1:
-- `SeismsProvider` returns the valid seisms and the skipped count together in one `ProviderResult` record. Before, two
-  calls had to be made in the right order.
-- Input classes renamed from DTOs to schemas (`schemas/`), and the domain model moved to `domain/model/`.
+## Video
 
-### Repetition 3 — query endpoint (`v3.0.0`, final)
-
-Rebuilt on branch `v3`. **Variation (filter):** besides the feeds, `USGSSource` can call the USGS **FDSN query
-endpoint** and filter on the server with a start time and a magnitude range, set through `RequestConfiguration`. Only the
-parameters that are set are sent, and `min > max` is rejected before anything is sent. The response has the same
-GeoJSON shape as the feeds, so the input schemas, the parser and the provider are reused unchanged.
-
-Design changes compared with repetition 2:
-- `SeismWriter` is typed: `write(Seism)` and `write(Collection<Seism>)` instead of `write(Object)`.
-- HTTP error messages include the response body (USGS explains a `400` there) and name the URL that was actually requested.
-- `Main` writes the filtered seisms. The transformation is the validation, field selection and classification done by
-  `SeismParser`. `SeismsAnalyzer` (the summary written by repetitions 1 and 2) is still part of the code and tested.
-
-### Tags
-
-Check out a repetition:
-
-```powershell
-git checkout v1.0.0
-```
-
-| Repetition | Tag | Variation |
-|---|---|---|
-| 1 | [`v1.0.0`](../../tree/v1.0.0) | First version: `all_day` feed, counts per class and type, strongest event |
-| 2 | [`v2.0.0`](../../tree/v2.0.0) | Configurable feed: `Magnitude` × `Period` enums select `{magnitude}_{period}.geojson` (was fixed to `all_day`). Provider returns seisms and skipped count together (`ProviderResult`). |
-| 3 | [`v3.0.0`](../../tree/v3.0.0) | Query endpoint: `RequestConfiguration` (start time, min/max magnitude) filters on the server via `fdsnws/event/1/query`; unset parameters are left out and `min > max` is rejected. `Main` writes the filtered seisms. |
-
-The `master` branch contains the final evaluable version.
+> TODO: link to the explanatory video (max. 7 minutes).
