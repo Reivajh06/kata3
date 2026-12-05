@@ -1,12 +1,14 @@
 package reivajh06.kata3.writers;
 
 import reivajh06.kata3.JsonHandler;
+import reivajh06.kata3.domain.model.Seism;
+import reivajh06.kata3.exceptions.WriterException;
 
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.StandardOpenOption;
-import java.time.Instant;
+import java.util.Collection;
 import java.util.UUID;
 
 public class FileSeismWriter implements SeismWriter {
@@ -25,8 +27,7 @@ public class FileSeismWriter implements SeismWriter {
 		file = new File(filepath);
 	}
 
-	@Override
-	public void write(Object object) {
+	private void serializeAndWrite(Object object) {
 		String content = JsonHandler.serialize(object);
 
 		try {
@@ -35,7 +36,17 @@ public class FileSeismWriter implements SeismWriter {
 			Files.write(file.toPath(), content.getBytes(), StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.CREATE, StandardOpenOption.WRITE);
 
 		} catch (IOException e) {
-			throw new WriterException("An error has occurred while writing seisms to %s".formatted(file.toPath().toString()), e);
+			throw new WriterException("An error has occurred while writing seism to %s".formatted(file.toPath().toString()), e);
 		}
+	}
+
+	@Override
+	public void write(Seism seism) {
+		serializeAndWrite(seism);
+	}
+
+	@Override
+	public void write(Collection<Seism> seisms) {
+		serializeAndWrite(seisms);
 	}
 }

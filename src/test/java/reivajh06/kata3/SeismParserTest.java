@@ -7,6 +7,7 @@ import reivajh06.kata3.domain.model.SeismicClass;
 import reivajh06.kata3.domain.model.SeismicType;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -62,6 +63,24 @@ class SeismParserTest {
 	@Test
 	void skipsEventWithoutPlace() {
 		assertEquals(Optional.empty(), parser.parse(dto("4.3", "null", "earthquake")));
+	}
+
+	@Test
+	void skipsEventWithoutId() {
+		SeismSchema noId = new SeismSchema("", dto("4.3", "\"x\"", "earthquake").properties(), dto("4.3", "\"x\"", "earthquake").geometry());
+
+		assertEquals(Optional.empty(), parser.parse(noId));
+	}
+
+	@Test
+	void parseAllKeepsOneResultPerSchemaInOrder() {
+		List<Optional<Seism>> results = parser.parseAll(List.of(
+				dto("4.3", "\"x\"", "earthquake"),
+				dto("null", "\"x\"", "earthquake")));
+
+		assertEquals(2, results.size());
+		assertTrue(results.get(0).isPresent());
+		assertTrue(results.get(1).isEmpty());
 	}
 
 	@Test

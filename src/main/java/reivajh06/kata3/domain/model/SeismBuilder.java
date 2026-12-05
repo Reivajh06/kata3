@@ -1,6 +1,5 @@
 package reivajh06.kata3.domain.model;
 
-
 import java.time.Instant;
 
 public class SeismBuilder {
