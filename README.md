@@ -281,13 +281,13 @@ on its own branch started from the initial commit (`First commit`), and not by e
 show the client being built up again step by step (model → schemas → source → parser → writer → provider → analyzer →
 tests). When a repetition was finished it was merged into `master` and tagged.
 
-### Repetition 1 — fixed feed (`v1.0.0`)
+### Repetition 1 — fixed feed ([`v1.0.0`](../../tree/v1.0.0))
 
 First version. `USGSSource` requests the fixed `all_day.geojson` summary feed. The response is deserialized into DTOs,
 validated and mapped to domain `Seism`s, and `SeismAnalyzer` writes a summary: total, skipped, counts per magnitude
 class and per type, and the strongest event.
 
-### Repetition 2 — configurable feed (`v2.0.0`)
+### Repetition 2 — configurable feed ([`v2.0.0`](../../tree/v2.0.0))
 
 Rebuilt on branch `v2`. **Variation (filter):** the feed is no longer fixed. `Main` chooses a magnitude level
 (`Magnitude`: `ALL`, `M1_0`, `M2_5`, `M4_5`) and a time window (`Period`: `HOUR`, `DAY`, `WEEK`, `MONTH`), and
@@ -298,7 +298,7 @@ Design changes compared with repetition 1:
   calls had to be made in the right order.
 - Input classes renamed from DTOs to schemas (`schemas/`), and the domain model moved to `domain/model/`.
 
-### Repetition 3 — query endpoint (`v3.0.0`, final)
+### Repetition 3 — query endpoint ([`v3.0.0`](../../tree/v3.0.0), final)
 
 Rebuilt on branch `v3`. **Variation (filter):** besides the feeds, `USGSSource` can call the USGS **FDSN query
 endpoint** and filter on the server with a start time and a magnitude range, set through `RequestConfiguration`. Only the
@@ -324,5 +324,8 @@ git checkout v1.0.0
 | 1 | [`v1.0.0`](../../tree/v1.0.0) | First version: `all_day` feed, counts per class and type, strongest event |
 | 2 | [`v2.0.0`](../../tree/v2.0.0) | Configurable feed: `Magnitude` × `Period` enums select `{magnitude}_{period}.geojson` (was fixed to `all_day`). Provider returns seisms and skipped count together (`ProviderResult`). |
 | 3 | [`v3.0.0`](../../tree/v3.0.0) | Query endpoint: `RequestConfiguration` (start time, min/max magnitude) filters on the server via `fdsnws/event/1/query`; unset parameters are left out and `min > max` is rejected. `Main` writes the filtered seisms. |
+
+Each tag builds on its own and passes its own test suite (`mvn test`): `v1.0.0` 38 tests, `v2.0.0` 44 tests,
+`v3.0.0` 63 tests.
 
 The `master` branch contains the final evaluable version.
