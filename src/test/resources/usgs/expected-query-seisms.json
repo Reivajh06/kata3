@@ -1,0 +1,66 @@
+[
+  {
+    "id": "ci1",
+    "magnitude": 1.03,
+    "type": "EARTHQUAKE",
+    "seismicClass": "MICRO",
+    "place": {
+      "description": "2 km N of Silver Lake, CA",
+      "coordinate": {
+        "latitude": 34.11117,
+        "longitude": -118.26617,
+        "depth": 11.33
+      }
+    },
+    "time": "2026-11-25T10:40:00.250Z",
+    "updated": "2026-11-25T10:43:27.775Z"
+  },
+  {
+    "id": "us1",
+    "magnitude": 4.3,
+    "type": "EARTHQUAKE",
+    "seismicClass": "LIGHT",
+    "place": {
+      "description": "18 km SSW of Yonakuni, Japan",
+      "coordinate": {
+        "latitude": 24.3005,
+        "longitude": 122.9622,
+        "depth": 46.912
+      }
+    },
+    "time": "2026-11-25T10:18:45.642Z",
+    "updated": "2026-11-25T10:33:14.040Z"
+  },
+  {
+    "id": "pr1",
+    "magnitude": 3.0,
+    "type": "EARTHQUAKE",
+    "seismicClass": "MINOR",
+    "place": {
+      "description": "5 km S of Guánica, Puerto Rico",
+      "coordinate": {
+        "latitude": 17.9,
+        "longitude": -66.9,
+        "depth": 10.0
+      }
+    },
+    "time": "2026-11-25T09:46:40Z",
+    "updated": "2026-11-25T09:48:20Z"
+  },
+  {
+    "id": "uu1",
+    "magnitude": 2.1,
+    "type": "QUARRY_BLAST",
+    "seismicClass": "MICRO",
+    "place": {
+      "description": "10 km E of Eureka, Utah",
+      "coordinate": {
+        "latitude": 39.9,
+        "longitude": -112.0,
+        "depth": 0.0
+      }
+    },
+    "time": "2026-11-25T09:30:00Z",
+    "updated": "2026-11-25T09:31:40Z"
+  }
+]
