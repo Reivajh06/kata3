@@ -1,4 +1,4 @@
-package reivajh06;
+package reivajh06.kata3;
 
 import reivajh06.kata3.domain.model.Seism;
 

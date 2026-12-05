@@ -6,11 +6,17 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.StandardOpenOption;
+import java.time.Instant;
+import java.util.UUID;
 
 public class FileSeismWriter implements SeismWriter {
 
 	public static FileSeismWriter to(String filepath) {
 		return new FileSeismWriter(filepath);
+	}
+
+	public static FileSeismWriter writeIn(String directory) {
+		return new FileSeismWriter(directory + (directory.endsWith("/") ? "" : "/") + UUID.randomUUID() + ".json");
 	}
 
 	private File file;

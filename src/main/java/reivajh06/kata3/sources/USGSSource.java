@@ -24,26 +24,36 @@ public class USGSSource implements SeismSource {
 	private static final int MIN_SUCCESSFUL_CODE = 200;
 	private static final int MAX_SUCCESSFUL_CODE = 299;
 	private static final String REMOTE_USGS_PATH = "https://earthquake.usgs.gov/";
-	private static final String SUMMARY_FEEDS_ENDPOINT = "earthquakes/feed/v1.0/summary/all_day.geojson";
 
-	public static USGSSource create() {
-		return USGSSource.ofPath(REMOTE_USGS_PATH);
+	private final String summaryEndpoint;
+
+	public static USGSSource create(String providerBasePath, Magnitude magnitude, Period period) {
+		return new USGSSource(providerBasePath, magnitude, period);
 	}
 
-	public static USGSSource ofPath(String providerBasePath) {
-		return new USGSSource(providerBasePath);
+	public static USGSSource create(Magnitude magnitude, Period period) {
+		return create(REMOTE_USGS_PATH, magnitude, period);
+	}
+
+	public static USGSSource create() {
+		return create(Magnitude.ALL, Period.DAY);
+	}
+
+	public static USGSSource create(String providerBasePath) {
+		return create(providerBasePath, Magnitude.ALL, Period.DAY);
 	}
 
 	private final String providerBasePath;
 	private Duration requestTimeout;
 
-	private USGSSource() {
-		this(REMOTE_USGS_PATH);
-	}
-
-	private USGSSource(String providerBasePath) {
+	private USGSSource(String providerBasePath, Magnitude magnitude, Period period) {
 		this.providerBasePath = providerBasePath.endsWith("/") ? providerBasePath : providerBasePath + "/";
 		requestTimeout = Duration.of(3, ChronoUnit.MINUTES);
+		summaryEndpoint = "earthquakes/feed/v1.0/summary/"
+				+ magnitude.forEndpoint().toLowerCase()
+				+ "_"
+				+ period.name().toLowerCase()
+				+ ".geojson";
 	}
 
 	public String providerBasePath() {
@@ -58,7 +68,7 @@ public class USGSSource implements SeismSource {
 	@Override
 	public List<SeismSchema> requestSeisms() {
 		HttpRequest request = HttpRequest.newBuilder()
-				.uri(URI.create(providerBasePath + SUMMARY_FEEDS_ENDPOINT))
+				.uri(URI.create(providerBasePath + summaryEndpoint))
 				.GET()
 				.timeout(requestTimeout)
 				.build();
@@ -70,17 +80,17 @@ public class USGSSource implements SeismSource {
 			response = client.send(request, HttpResponse.BodyHandlers.ofString());
 
 		} catch(HttpTimeoutException | ConnectException e) {
-			throw new SeismSourceConnectionException("Ongoing request for seisms fetching has exceeded maximum amount of time allowed".formatted(providerBasePath, SUMMARY_FEEDS_ENDPOINT), e);
+			throw new SeismSourceConnectionException("Ongoing request for seisms fetching has exceeded maximum amount of time allowed".formatted(providerBasePath, summaryEndpoint), e);
 
 		} catch(IOException e) {
-			throw new SeismSourceException("Unexpected exception has occurred while fetching seisms from %s".formatted(providerBasePath + SUMMARY_FEEDS_ENDPOINT), e);
+			throw new SeismSourceException("Unexpected exception has occurred while fetching seisms from %s".formatted(providerBasePath + summaryEndpoint), e);
 
 		} catch(InterruptedException e) {
-			throw new SeismSourceInterruptedException("Ongoing request for seisms fetching to %s has been interrupted".formatted(providerBasePath + SUMMARY_FEEDS_ENDPOINT), e);
+			throw new SeismSourceInterruptedException("Ongoing request for seisms fetching to %s has been interrupted".formatted(providerBasePath + summaryEndpoint), e);
 		}
 
 		if(response.statusCode() < MIN_SUCCESSFUL_CODE || response.statusCode() > MAX_SUCCESSFUL_CODE) {
-			throw new SeismSourceException("Server responded with %s code while fetching seisms from %s. Please check server availability".formatted(response.statusCode(), providerBasePath + SUMMARY_FEEDS_ENDPOINT));
+			throw new SeismSourceException("Server responded with %s code while fetching seisms from %s. Please check server availability".formatted(response.statusCode(), providerBasePath + summaryEndpoint));
 		}
 
 		try {
@@ -96,7 +106,7 @@ public class USGSSource implements SeismSource {
 					.toList();
 
 		} catch(Exception e) {
-			throw new SeismSourceException("Obtained invalid response from %s. Please check if source returns valid responses for seisms fetching".formatted(providerBasePath + SUMMARY_FEEDS_ENDPOINT));
+			throw new SeismSourceException("Obtained invalid response from %s. Please check if source returns valid responses for seisms fetching".formatted(providerBasePath + summaryEndpoint));
 		}
 
 		return seisms;

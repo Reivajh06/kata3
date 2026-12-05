@@ -1,6 +1,5 @@
 package reivajh06.kata3;
 
-import reivajh06.ProviderResult;
 import reivajh06.kata3.domain.model.Seism;
 import reivajh06.kata3.schemas.AnalysisSchema;
 
