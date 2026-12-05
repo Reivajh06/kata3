@@ -241,14 +241,14 @@ marked with a git tag.
 
 | Repetition | Tag | Variation |
 |---|---|---|
-| 1 | [`rep-1`](../../tree/rep-1) | First version: `all_day` feed, counts per class and type, strongest event |
-| 2 | [`rep-2`](../../tree/rep-2) | Configurable feed: `Magnitude` × `Period` enums select `{magnitude}_{period}.geojson` (was fixed to `all_day`). Provider returns seisms and skipped count together (`ProviderResult`). |
-| 3 | `rep-3` | _TODO_ |
+| 1 | [`v1.0.0`](../../tree/v1.0.0) | First version: `all_day` feed, counts per class and type, strongest event |
+| 2 | [`v2.0.0`](../../tree/v2.0.0) | Configurable feed: `Magnitude` × `Period` enums select `{magnitude}_{period}.geojson` (was fixed to `all_day`). Provider returns seisms and skipped count together (`ProviderResult`). |
+| 3 | `v3.0.0` | _TODO_ |
 
 Check out a repetition:
 
 ```powershell
-git checkout rep-1
+git checkout v1.0.0
 ```
 
 The `master` branch contains the final evaluable version.
