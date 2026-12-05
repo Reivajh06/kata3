@@ -1,10 +1,10 @@
 package reivajh06.kata3;
 
 import org.junit.jupiter.api.Test;
-import reivajh06.kata3.dtos.SeismDto;
-import reivajh06.kata3.model.Seism;
-import reivajh06.kata3.model.SeismicClass;
-import reivajh06.kata3.model.SeismicType;
+import reivajh06.kata3.schemas.SeismSchema;
+import reivajh06.kata3.domain.model.Seism;
+import reivajh06.kata3.domain.model.SeismicClass;
+import reivajh06.kata3.domain.model.SeismicType;
 
 import java.time.Instant;
 import java.util.Optional;
@@ -13,17 +13,16 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class SeismParserTest {
 
-	private final JsonHandler json = new JsonHandler();
 	private final SeismParser parser = new SeismParser();
 
-	private SeismDto dto(String mag, String place, String type) {
-		return json.deserialize("""
+	private SeismSchema dto(String mag, String place, String type) {
+		return JsonHandler.deserialize("""
 				{
 				  "id": "us1",
 				  "properties": { "mag": %s, "place": %s, "time": 1795601925642, "updated": 1795602794040,
 				                  "type": "%s", "title": "M 4.3 - test" },
 				  "geometry": { "type": "Point", "coordinates": [122.9622, 24.3005, 46.912] }
-				}""".formatted(mag, place, type), SeismDto.class);
+				}""".formatted(mag, place, type), SeismSchema.class);
 	}
 
 	@Test
@@ -43,9 +42,9 @@ class SeismParserTest {
 	void readsGeoJsonCoordinatesAsLongitudeLatitudeDepth() {
 		Seism seism = parser.parse(dto("4.3", "\"x\"", "earthquake")).orElseThrow();
 
-		assertEquals(24.3005, seism.place().coordinates().latitude(), "latitude is coordinates[1]");
-		assertEquals(122.9622, seism.place().coordinates().longitude(), "longitude is coordinates[0]");
-		assertEquals(46.912, seism.place().coordinates().depth());
+		assertEquals(24.3005, seism.place().coordinate().latitude(), "latitude is coordinates[1]");
+		assertEquals(122.9622, seism.place().coordinate().longitude(), "longitude is coordinates[0]");
+		assertEquals(46.912, seism.place().coordinate().depth());
 	}
 
 	@Test

@@ -10,7 +10,7 @@
     "seismicClass": "LIGHT",
     "place": {
       "description": "18 km SSW of Yonakuni, Japan",
-      "coordinates": { "latitude": 24.3005, "longitude": 122.9622, "depth": 46.912 }
+      "coordinate": { "latitude": 24.3005, "longitude": 122.9622, "depth": 46.912 }
     },
     "time": "2026-11-25T10:18:45.642Z",
     "updated": "2026-11-25T10:33:14.040Z"

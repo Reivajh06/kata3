@@ -1,13 +1,13 @@
 package reivajh06.kata3.writers;
 
 import reivajh06.kata3.JsonHandler;
-import reivajh06.kata3.model.Seism;
 
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.StandardOpenOption;
-import java.util.List;
+import java.time.Instant;
+import java.util.UUID;
 
 public class FileSeismWriter implements SeismWriter {
 
@@ -15,17 +15,19 @@ public class FileSeismWriter implements SeismWriter {
 		return new FileSeismWriter(filepath);
 	}
 
-	private final File file;
-	private final JsonHandler jsonHandler;
+	public static FileSeismWriter writeIn(String directory) {
+		return new FileSeismWriter(directory + (directory.endsWith("/") ? "" : "/") + UUID.randomUUID() + ".json");
+	}
+
+	private File file;
 
 	private FileSeismWriter(String filepath) {
 		file = new File(filepath);
-		jsonHandler = new JsonHandler();
 	}
 
 	@Override
 	public void write(Object object) {
-		String content = jsonHandler.serialize(object, true);
+		String content = JsonHandler.serialize(object);
 
 		try {
 			file.getAbsoluteFile().getParentFile().mkdirs();

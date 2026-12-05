@@ -1,6 +1,6 @@
 package reivajh06.kata3;
 
-import reivajh06.kata3.model.Seism;
+import reivajh06.kata3.domain.model.Seism;
 import reivajh06.kata3.sources.SeismSource;
 
 import java.util.List;
@@ -17,21 +17,19 @@ public class SeismsProvider {
 		this.parser = new SeismParser();
 	}
 
-	public int skipped() {
-		return skipped;
-	}
-
-	public List<Seism> getSeisms() {
+	public ProviderResult getSeisms() {
 		skipped = 0;
 
-		return parser.parseAll(source.requestSeisms()).stream()
+		List<Seism> seisms = parser.parseAll(source.requestSeisms()).stream()
 				.filter(o -> {
-					if(o.isPresent()) return true;
+					if (o.isPresent()) return true;
 
 					skipped++;
 					return false;
 				})
 				.map(Optional::get)
 				.toList();
+
+		return new ProviderResult(skipped, seisms);
 	}
 }

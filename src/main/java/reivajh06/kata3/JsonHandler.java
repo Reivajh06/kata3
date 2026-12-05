@@ -9,29 +9,17 @@ import java.time.Instant;
 
 public class JsonHandler {
 
-	private final Gson gson;
-	private final Gson gsonFormatted;
+	public static final Gson GSON = new GsonBuilder()
+			.serializeNulls()
+			.setPrettyPrinting()
+			.registerTypeAdapter(Instant.class, (JsonSerializer<Instant>) (i, t, j) -> new JsonPrimitive(i.toString()))
+			.create();
 
-	public JsonHandler() {
-		gson = new GsonBuilder()
-				.serializeNulls()
-				.registerTypeAdapter(Instant.class, (JsonSerializer<Instant>) (i, t, j) -> new JsonPrimitive(i.toString()))
-				.create();
-
-		gsonFormatted = new GsonBuilder()
-				.serializeNulls()
-				.setPrettyPrinting()
-				.registerTypeAdapter(Instant.class, (JsonSerializer<Instant>) (i, t, j) -> new JsonPrimitive(i.toString()))
-				.create();;
+	public static String serialize(Object object) {
+		return GSON.toJson(object);
 	}
 
-	public String serialize(Object object, boolean formatted) {
-		return formatted ?
-				gsonFormatted.toJson(object)
-				: gson.toJson(object);
-	}
-
-	public<T> T deserialize(String json, Class<T> type) {
-		return gson.fromJson(json, type);
+	public static <R> R deserialize(String json, Class<R> type) {
+		return GSON.fromJson(json, type);
 	}
 }
